@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block page_title %}Validation{% endblock %}
+{% block page_subtitle %}Enter a sample patient record and score it against the trained model{% endblock %}
+
+{% block content %}
+{% if not trained %}
+  <div class="card" style="text-align:center; padding:50px 20px;">
+    <p style="color:var(--text-soft); font-size:14px; margin-bottom:16px;">You need to train a model before running predictions.</p>
+    <a href="{{ url_for('train_page') }}" class="btn btn-primary">Go to Model Training</a>
+  </div>
+{% else %}
+
+<div class="grid" style="grid-template-columns: 1.3fr 1fr; gap:20px; align-items:start;">
+
+  <div class="card">
+    <h3 class="card-title">Patient measurements</h3>
+    <p class="card-sub">All fields use the same units as the original clinical dataset</p>
+
+    <form method="post" action="{{ url_for('validate_predict') }}">
+      <div class="grid grid-2">
+        <div class="form-row">
+          <label class="field-label">Pregnancies <span class="tooltip-icon" title="Number of times pregnant">?</span></label>
+          <input type="number" step="1" min="0" name="Pregnancies" value="{{ form_values.Pregnancies if form_values else 2 }}" required>
+        </div>
+        <div class="form-row">
+          <label class="field-label">Glucose (mg/dL) <span class="tooltip-icon" title="Plasma glucose, 2hr oral glucose tolerance test">?</span></label>
+          <input type="number" step="0.1" min="0" name="Glucose" value="{{ form_values.Glucose if form_values else 120 }}" required>
+        </div>
+        <div class="form-row">
+          <label class="field-label">Blood Pressure (mm Hg) <span class="tooltip-icon" title="Diastolic blood pressure">?</span></label>
+          <input type="number" step="0.1" min="0" name="BloodPressure" value="{{ form_values.BloodPressure if form_values else 70 }}" required>
+        </div>
+        <div class="form-row">
+          <label class="field-label">Skin Thickness (mm) <span class="tooltip-icon" title="Triceps skin fold thickness">?</span></label>
+          <input type="number" step="0.1" min="0" name="SkinThickness" value="{{ form_values.SkinThickness if form_values else 20 }}" required>
+        </div>
+        <div class="form-row">
+          <label class="field-label">Insulin (mu U/ml) <span class="tooltip-icon" title="2-hour serum insulin">?</span></label>
+          <input type="number" step="0.1" min="0" name="Insulin" value="{{ form_values.Insulin if form_values else 80 }}" required>
+        </div>
+        <div class="form-row">
+          <label class="field-label">BMI <span class="tooltip-icon" title="Body mass index, kg/m²">?</span></label>
+          <input type="number" step="0.1" min="0" name="BMI" value="{{ form_values.BMI if form_values else 28.0 }}" required>
+        </div>
+        <div class="form-row">
+          <label class="field-label">Diabetes Pedigree Function <span class="tooltip-icon" title="Genetic diabetes likelihood score">?</span></label>
+          <input type="number" step="0.001" min="0" name="DiabetesPedigreeFunction" value="{{ form_values.DiabetesPedigreeFunction if form_values else 0.35 }}" required>
+        </div>
+        <div class="form-row">
+          <label class="field-label">Age (years)</label>
+          <input type="number" step="1" min="1" name="Age" value="{{ form_values.Age if form_values else 33 }}" required>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" style="margin-top:8px;">Run prediction</button>
+    </form>
+  </div>
+
+  <div>
+    {% if result %}
+      <div class="result-panel {{ 'positive' if result.prediction == 1 else 'negative' }}">
+        <div class="result-icon">{{ '⚠' if result.prediction == 1 else '✓' }}</div>
+        <div class="result-label">{{ result.label }}</div>
+        {% if result.confidence %}
+          <div class="result-confidence">Confidence: {{ (result.confidence * 100) | round(1) }}%</div>
+        {% endif %}
+        <div class="bucket-row">
+          <span class="chip" style="background:rgba(255,255,255,0.2); color:white;">BMI: {{ result.buckets.bmi_bucket }}</span>
+          <span class="chip" style="background:rgba(255,255,255,0.2); color:white;">Insulin: {{ result.buckets.insulin_bucket }}</span>
+          <span class="chip" style="background:rgba(255,255,255,0.2); color:white;">Glucose: {{ result.buckets.glucose_bucket }}</span>
+        </div>
+      </div>
+    {% else %}
+      <div class="card" style="text-align:center; padding:40px 20px;">
+        <p style="color:var(--text-soft); font-size:13.5px;">Submit the form to see the prediction result here, including a confidence score and clinical category breakdown.</p>
+      </div>
+    {% endif %}
+
+    <div class="card" style="margin-top:20px;">
+      <h3 class="card-title" style="font-size:13px;">How this works</h3>
+      <p style="font-size:12.5px; color:var(--text-soft); line-height:1.7; margin:0;">
+        Your entry is bucketed into BMI / Insulin / Glucose categories exactly as during
+        training, scaled with the fitted RobustScaler, and scored by the best model chosen
+        from the training comparison step.
+      </p>
+    </div>
+  </div>
+</div>
+
+{% endif %}
+{% endblock %}

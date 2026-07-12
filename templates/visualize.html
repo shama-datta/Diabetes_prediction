@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block page_title %}Data Visualization{% endblock %}
+{% block page_subtitle %}Interactive charts over {{ row_count }} patient records{% endblock %}
+
+{% block content %}
+<div class="grid" style="grid-template-columns: 300px 1fr; gap:20px; align-items:start;">
+
+  <!-- Controls -->
+  <div class="card" style="position:sticky; top:20px;">
+    <h3 class="card-title">Chart controls</h3>
+    <p class="card-sub">Choose a chart type and variables</p>
+
+    <div class="form-row">
+      <label class="field-label">Chart type</label>
+      <select id="chartType">
+        <option value="histogram">Histogram</option>
+        <option value="countplot">Count plot</option>
+        <option value="boxplot">Boxplot</option>
+        <option value="kde">KDE / Density (violin)</option>
+        <option value="scatterplot">Scatter plot</option>
+        <option value="pie">Pie chart</option>
+        <option value="facetgrid">FacetGrid (by Outcome)</option>
+        <option value="stackplot">Stacked area plot</option>
+        <option value="barmean">Bar: mean by Outcome</option>
+        <option value="correlation">Correlation heatmap</option>
+      </select>
+    </div>
+
+    <div class="form-row" id="xColRow">
+      <label class="field-label">Column (X)
+        <span class="tooltip-icon" title="Primary variable to plot">?</span>
+      </label>
+      <select id="xCol">
+        {% for c in all_cols %}<option value="{{ c }}" {% if c=='Glucose' %}selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select>
+    </div>
+
+    <div class="form-row" id="yColRow" style="display:none;">
+      <label class="field-label">Column (Y)
+        <span class="tooltip-icon" title="Used for scatter plots">?</span>
+      </label>
+      <select id="yCol">
+        {% for c in all_cols %}<option value="{{ c }}" {% if c=='BMI' %}selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select>
+    </div>
+
+    <div class="form-row">
+      <label class="field-label">Color by Outcome</label>
+      <div class="segmented">
+        <input type="radio" id="colorYes" name="colorOutcome" value="1" checked>
+        <label for="colorYes">On</label>
+        <input type="radio" id="colorNo" name="colorOutcome" value="0">
+        <label for="colorNo">Off</label>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <label class="field-label">Age range filter</label>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <input type="number" id="ageMin" value="21" min="15" max="100" style="width:70px;">
+        <span style="color:var(--text-soft); font-size:12px;">to</span>
+        <input type="number" id="ageMax" value="90" min="15" max="100" style="width:70px;">
+      </div>
+    </div>
+
+    <button class="btn btn-primary btn-block" id="renderBtn">Render chart</button>
+
+    <hr class="divider">
+
+    <h3 class="card-title" style="font-size:13px;">Dataset</h3>
+    <form action="{{ url_for('upload_dataset') }}" method="post" enctype="multipart/form-data" style="margin-top:8px;">
+      <input type="file" name="dataset" accept=".csv" style="font-size:12px; margin-bottom:10px; width:100%;">
+      <button type="submit" class="btn btn-secondary btn-sm btn-block">Upload CSV</button>
+    </form>
+    <form action="{{ url_for('reset_dataset') }}" method="post" style="margin-top:8px;">
+      <button type="submit" class="btn btn-outline-purple btn-sm btn-block">Reset to default dataset</button>
+    </form>
+  </div>
+
+  <!-- Chart display -->
+  <div class="card">
+    <div id="chartLegendHint" class="card-sub">Teal = Diabetes Absent &nbsp;·&nbsp; Orange = Diabetes Present</div>
+    <div class="chart-holder" id="chartHolder">
+      <div class="spinner"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const xColRow = document.getElementById('xColRow');
+const yColRow = document.getElementById('yColRow');
+const chartType = document.getElementById('chartType');
+const xCol = document.getElementById('xCol');
+const yCol = document.getElementById('yCol');
+const ageMin = document.getElementById('ageMin');
+const ageMax = document.getElementById('ageMax');
+const chartHolder = document.getElementById('chartHolder');
+
+function updateFieldVisibility() {
+  const t = chartType.value;
+  yColRow.style.display = (t === 'scatterplot') ? 'block' : 'none';
+}
+
+function colorByOutcome() {
+  return document.getElementById('colorYes').checked;
+}
+
+async function renderChart() {
+  chartHolder.innerHTML = '<div class="spinner"></div>';
+  const payload = {
+    chart_type: chartType.value,
+    x_col: xCol.value,
+    y_col: yCol.value,
+    color_by_outcome: colorByOutcome(),
+    age_range: [parseFloat(ageMin.value) || 0, parseFloat(ageMax.value) || 120],
+  };
+  try {
+    const res = await fetch("{{ url_for('api_chart') }}", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      chartHolder.innerHTML = `<p style="color:var(--danger); font-size:13px;">${data.error}</p>`;
+      return;
+    }
+    chartHolder.innerHTML = '<div id="plotlyDiv" style="width:100%;"></div>';
+    Plotly.newPlot('plotlyDiv', data.figure.data, data.figure.layout, {responsive: true, displaylogo: false});
+  } catch (err) {
+    chartHolder.innerHTML = `<p style="color:var(--danger); font-size:13px;">Error rendering chart: ${err}</p>`;
+  }
+}
+
+chartType.addEventListener('change', () => { updateFieldVisibility(); renderChart(); });
+xCol.addEventListener('change', renderChart);
+yCol.addEventListener('change', renderChart);
+document.getElementById('colorYes').addEventListener('change', renderChart);
+document.getElementById('colorNo').addEventListener('change', renderChart);
+document.getElementById('renderBtn').addEventListener('click', renderChart);
+
+updateFieldVisibility();
+renderChart();
+</script>
+{% endblock %}

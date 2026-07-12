@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Diabetes Insight Dashboard{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.32.0/plotly.min.js"></script>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">DI</div>
+      <div class="brand-text">
+        <span class="brand-title">Diabetes Insight</span>
+        <span class="brand-sub">Clinical Analytics Dashboard</span>
+      </div>
+    </div>
+    <nav class="nav-links">
+      <a href="{{ url_for('home') }}" class="nav-link {% if request.endpoint=='home' %}active{% endif %}">
+        <span class="nav-icon">&#9673;</span> Overview
+      </a>
+      <a href="{{ url_for('visualize') }}" class="nav-link {% if request.endpoint=='visualize' %}active{% endif %}">
+        <span class="nav-icon">&#9636;</span> Data Visualization
+      </a>
+      <a href="{{ url_for('train_page') }}" class="nav-link {% if request.endpoint=='train_page' %}active{% endif %}">
+        <span class="nav-icon">&#9881;</span> Model Training
+      </a>
+      <a href="{{ url_for('validate_page') }}" class="nav-link {% if request.endpoint in ['validate_page'] %}active{% endif %}">
+        <span class="nav-icon">&#10003;</span> Validation
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <span class="dot"></span> Pima Indians Diabetes Dataset
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div>
+        <h1 class="page-title">{% block page_title %}Overview{% endblock %}</h1>
+        <p class="page-subtitle">{% block page_subtitle %}Presence / absence of diabetes classification{% endblock %}</p>
+      </div>
+      <div class="topbar-badges">
+        <span class="badge badge-teal">Flask</span>
+        <span class="badge badge-purple">Plotly</span>
+        <span class="badge badge-orange">scikit-learn</span>
+      </div>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack">
+          {% for category, message in messages %}
+            <div class="flash flash-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <div class="content-area">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+{% block scripts %}{% endblock %}
+</body>
+</html>

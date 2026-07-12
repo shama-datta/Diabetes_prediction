@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block page_title %}Model Training{% endblock %}
+{% block page_subtitle %}Train & compare classification models{% endblock %}
+
+{% block content %}
+
+<div class="card" style="margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
+  <div>
+    <h3 class="card-title" style="margin-bottom:2px;">Pipeline</h3>
+    <p class="card-sub" style="margin:0;">
+      Median imputation → IQR capping → LOF outlier removal → BMI/Glucose/Insulin
+      feature engineering → RobustScaler → 10-fold CV across 7 classifiers.
+    </p>
+  </div>
+  <form action="{{ url_for('train_run') }}" method="post">
+    <button type="submit" class="btn btn-primary">{{ 'Retrain model' if trained else 'Train model' }}</button>
+  </form>
+</div>
+
+{% if not trained %}
+  <div class="card" style="text-align:center; padding:50px 20px;">
+    <p style="color:var(--text-soft); font-size:14px;">No trained model yet. Click <strong>Train model</strong> above to run the full pipeline (~10-30 seconds).</p>
+  </div>
+{% else %}
+
+  <div class="grid grid-4" style="margin-bottom:20px;">
+    <div class="stat-tile" style="--accent: var(--teal);">
+      <div class="stat-label">Best model</div>
+      <div class="stat-value" style="font-size:18px;">{{ metrics.best_model }}</div>
+    </div>
+    <div class="stat-tile" style="--accent: var(--purple);">
+      <div class="stat-label">Hold-out accuracy</div>
+      <div class="stat-value">{{ (metrics.holdout_accuracy * 100) | round(1) }}%</div>
+    </div>
+    <div class="stat-tile" style="--accent: var(--orange);">
+      <div class="stat-label">ROC AUC</div>
+      <div class="stat-value">{{ metrics.roc_auc | round(3) if metrics.roc_auc else 'N/A' }}</div>
+    </div>
+    <div class="stat-tile" style="--accent: var(--navy-light);">
+      <div class="stat-label">Features used</div>
+      <div class="stat-value">{{ metrics.n_features }}</div>
+    </div>
+  </div>
+
+  <div class="grid grid-2" style="margin-bottom:20px;">
+    <div class="card">
+      <h3 class="card-title">Model comparison (10-fold CV)</h3>
+      <p class="card-sub">Mean accuracy ± std across candidate classifiers</p>
+      <div class="chart-holder" id="cvChart" style="min-height:340px;"><div class="spinner"></div></div>
+    </div>
+    <div class="card">
+      <h3 class="card-title">ROC curve</h3>
+      <p class="card-sub">Hold-out test set performance of the selected model</p>
+      <div class="chart-holder" id="rocChart" style="min-height:340px;"><div class="spinner"></div></div>
+    </div>
+  </div>
+
+  <div class="grid grid-2" style="margin-bottom:20px;">
+    <div class="card">
+      <h3 class="card-title">Confusion matrix</h3>
+      <p class="card-sub">Predicted vs actual on the hold-out set</p>
+      <div class="chart-holder" id="cmChart" style="min-height:340px;"><div class="spinner"></div></div>
+    </div>
+    <div class="card">
+      <h3 class="card-title">Feature importance</h3>
+      <p class="card-sub">Which clinical variables drive the prediction most</p>
+      <div class="chart-holder" id="fiChart" style="min-height:340px;"><div class="spinner"></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title">Classification report</h3>
+    <p class="card-sub">Precision / recall / F1 on the hold-out set, by class</p>
+    <table class="data-table">
+      <thead><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1-score</th><th>Support</th></tr></thead>
+      <tbody>
+        {% for cls in ['0', '1'] %}
+          {% set r = metrics.classification_report[cls] %}
+          <tr>
+            <td>{{ 'Absent' if cls == '0' else 'Present' }}</td>
+            <td>{{ r.precision | round(3) }}</td>
+            <td>{{ r.recall | round(3) }}</td>
+            <td>{{ r['f1-score'] | round(3) }}</td>
+            <td>{{ r.support | int }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if trained %}
+<script>
+async function loadChart(url, elId) {
+  const el = document.getElementById(elId);
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!data.ok) { el.innerHTML = `<p style="color:var(--danger); font-size:13px;">${data.error}</p>`; return; }
+    el.innerHTML = `<div style="width:100%;" id="${elId}-plot"></div>`;
+    Plotly.newPlot(`${elId}-plot`, data.figure.data, data.figure.layout, {responsive: true, displaylogo: false});
+  } catch (e) {
+    el.innerHTML = `<p style="color:var(--danger); font-size:13px;">Failed to load chart.</p>`;
+  }
+}
+loadChart("{{ url_for('api_cv_comparison') }}", "cvChart");
+loadChart("{{ url_for('api_roc_curve') }}", "rocChart");
+loadChart("{{ url_for('api_confusion_matrix') }}", "cmChart");
+loadChart("{{ url_for('api_feature_importance') }}", "fiChart");
+</script>
+{% endif %}
+{% endblock %}

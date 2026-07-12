@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block page_title %}Overview{% endblock %}
+{% block page_subtitle %}Pima Indians Diabetes dataset — dashboard summary{% endblock %}
+
+{% block content %}
+<div class="grid grid-4" style="margin-bottom:24px;">
+  <div class="stat-tile" style="--accent: var(--teal);">
+    <div class="stat-label">Patients</div>
+    <div class="stat-value">{{ stats.n_rows }}</div>
+    <div class="stat-hint">Rows in active dataset</div>
+  </div>
+  <div class="stat-tile" style="--accent: var(--navy-light);">
+    <div class="stat-label">Clinical Features</div>
+    <div class="stat-value">{{ stats.n_cols - 1 }}</div>
+    <div class="stat-hint">Predictor variables</div>
+  </div>
+  <div class="stat-tile" style="--accent: var(--orange);">
+    <div class="stat-label">Diabetes Prevalence</div>
+    <div class="stat-value">{{ stats.positive_pct }}%</div>
+    <div class="stat-hint">Positive outcome share</div>
+  </div>
+  <div class="stat-tile" style="--accent: var(--purple);">
+    <div class="stat-label">Model Status</div>
+    <div class="stat-value" style="font-size:20px;">
+      {% if trained %}<span class="chip chip-teal">● Trained</span>{% else %}<span class="chip chip-orange">Not trained</span>{% endif %}
+    </div>
+    <div class="stat-hint">{% if trained %}{{ best_model_name }} · {{ holdout_acc }}% accuracy{% else %}Visit Model Training{% endif %}</div>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h3 class="card-title">About this dataset</h3>
+    <p class="card-sub" style="margin-bottom:14px;">National Institute of Diabetes and Digestive and Kidney Diseases</p>
+    <p style="font-size:13.5px; line-height:1.7; color:var(--text-main);">
+      This dashboard diagnostically predicts the presence or absence of diabetes from medical
+      measurements taken on female patients of Pima Indian heritage, aged 21 and older.
+      Predictors include pregnancies, glucose, blood pressure, skin thickness, insulin, BMI,
+      diabetes pedigree function, and age.
+    </p>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:16px;">
+      {% for col in stats.columns %}
+        <span class="chip chip-purple">{{ col }}</span>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title">Get started</h3>
+    <p class="card-sub" style="margin-bottom:14px;">Three steps to a working prediction</p>
+    <div style="display:flex; flex-direction:column; gap:14px;">
+      <a href="{{ url_for('visualize') }}" class="btn btn-secondary btn-block" style="justify-content:flex-start;">
+        <span class="chip chip-teal">1</span>&nbsp; Explore the data visually
+      </a>
+      <a href="{{ url_for('train_page') }}" class="btn btn-secondary btn-block" style="justify-content:flex-start;">
+        <span class="chip chip-purple">2</span>&nbsp; Train & compare classification models
+      </a>
+      <a href="{{ url_for('validate_page') }}" class="btn btn-secondary btn-block" style="justify-content:flex-start;">
+        <span class="chip chip-orange">3</span>&nbsp; Validate a sample patient record
+      </a>
+    </div>
+  </div>
+</div>
+
+<p class="footer-note">Built with Flask · Plotly · scikit-learn · LightGBM</p>
+{% endblock %}
